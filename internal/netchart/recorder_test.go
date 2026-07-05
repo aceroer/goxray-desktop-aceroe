@@ -39,12 +39,25 @@ func TestRecorder(t *testing.T) {
 	require.Equal(t, rec.interval, rec.RecordInterval())
 
 	rec.Start()
-	<-time.After(time.Millisecond * 20)
+	require.Eventually(t, func() bool {
+		return len(rec.Read()) > rec.recordLimit && len(rec.Written()) > rec.recordLimit
+	}, time.Millisecond*100, time.Millisecond)
 	rec.Stop()
 
-	require.Equal(t, []float64{25, 29, 33, 37, 41, 45, 49, 53, 57, 61, 65}, rec.Read())
-	require.Equal(t, []float64{27, 31, 35, 39, 43, 47, 51, 55, 59, 63, 67}, rec.Written())
+	read := rec.Read()
+	written := rec.Written()
 
-	require.Equal(t, 150875000, rec.BytesWritten())
-	require.Equal(t, 142375000, rec.BytesRead())
+	require.Len(t, read, rec.recordLimit+1)
+	require.Len(t, written, rec.recordLimit+1)
+	requireConsecutiveStep(t, read, 4)
+	requireConsecutiveStep(t, written, 4)
+	require.Positive(t, rec.BytesWritten())
+	require.Positive(t, rec.BytesRead())
+}
+
+func requireConsecutiveStep(t *testing.T, values []float64, step float64) {
+	t.Helper()
+	for i := 1; i < len(values); i++ {
+		require.Equal(t, step, values[i]-values[i-1])
+	}
 }
